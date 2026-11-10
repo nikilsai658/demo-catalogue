@@ -1,0 +1,155 @@
+import type { Address, CartDoc, Category, Message, Order, Paginated, Product, User } from './types'
+
+// All requests go through Vite's /api proxy to json-server (see vite.config.ts).
+const BASE = import.meta.env.VITE_API_URL ?? '/api'
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json' },
+      ...init,
+    })
+  } catch {
+    throw new Error('Cannot reach the server. Is json-server running? (npm run dev)')
+  }
+  if (!res.ok) {
+    throw new Error(`Request failed (${res.status} ${res.statusText})`)
+  }
+  return res.json() as Promise<T>
+}
+
+const json = (body: unknown) => JSON.stringify(body)
+
+export interface ProductQuery {
+  search?: string
+  categoryId?: string
+  prescription?: 'all' | 'otc' | 'rx'
+  inStock?: boolean
+  outOfStock?: boolean
+  minPrice?: number
+  maxPrice?: number
+  sort?: string
+  page?: number
+  perPage?: number
+}
+
+/**
+ * json-server v1 coerces plain query values ("1" -> 1), which breaks matching
+ * on string ids and booleans. `_where` takes typed JSON, so every filter uses it.
+ */
+const where = (w: Record<string, unknown>) => `_where=${encodeURIComponent(JSON.stringify(w))}`
+
+function productParams(q: ProductQuery): string {
+  const w: Record<string, unknown> = {}
+  const term = q.search?.trim()
+  if (term) w.or = [{ name: { contains: term } }, { brand: { contains: term } }, { composition: { contains: term } }]
+  if (q.categoryId) w.categoryId = { eq: q.categoryId }
+  if (q.prescription === 'otc') w.prescription = { eq: false }
+  if (q.prescription === 'rx') w.prescription = { eq: true }
+  const stock: Record<string, number> = {}
+  if (q.inStock) stock.gt = 0
+  if (q.outOfStock) stock.lte = 0
+  if (Object.keys(stock).length) w.stock = stock
+  const price: Record<string, number> = {}
+  if (q.minPrice != null) price.gte = q.minPrice
+  if (q.maxPrice != null) price.lte = q.maxPrice
+  if (Object.keys(price).length) w.price = price
+
+  const p = new URLSearchParams()
+  if (q.sort) p.set('_sort', q.sort)
+  p.set('_page', String(q.page ?? 1))
+  p.set('_per_page', String(q.perPage ?? 12))
+  p.set('_embed', 'category')
+  return Object.keys(w).length ? `${where(w)}&${p}` : p.toString()
+}
+
+export const api = {
+  // Products
+  getProducts: (q: ProductQuery) =>
+    request<Paginated<Product>>(`/products?${productParams(q)}`),
+  getAllProducts: () => request<Product[]>('/products?_embed=category&_sort=name'),
+  getFeatured: () => request<Product[]>(`/products?${where({ featured: { eq: true } })}&_embed=category`),
+  getProduct: (id: string) => request<Product>(`/products/${id}?_embed=category`),
+  getRelated: (categoryId: string) =>
+    request<Product[]>(`/products?${where({ categoryId: { eq: categoryId } })}&_embed=category`),
+  createProduct: (p: Omit<Product, 'id'>) =>
+    request<Product>('/products', { method: 'POST', body: json(p) }),
+  updateProduct: (id: string, p: Partial<Product>) =>
+    request<Product>(`/products/${id}`, { method: 'PATCH', body: json(p) }),
+  deleteProduct: (id: string) => request<Product>(`/products/${id}`, { method: 'DELETE' }),
+
+  // Categories
+  getCategories: () => request<Category[]>('/categories'),
+  createCategory: (c: Omit<Category, 'id'>) =>
+    request<Category>('/categories', { method: 'POST', body: json(c) }),
+  updateCategory: (id: string, c: Partial<Category>) =>
+    request<Category>(`/categories/${id}`, { method: 'PATCH', body: json(c) }),
+  deleteCategory: (id: string) => request<Category>(`/categories/${id}`, { method: 'DELETE' }),
+
+  // Users / auth
+  findUserByEmail: (email: string) =>
+    request<User[]>(`/users?${where({ email: { eq: email.trim().toLowerCase() } })}`),
+  createUser: (u: Omit<User, 'id'>) =>
+    request<User>('/users', { method: 'POST', body: json(u) }),
+  getUsers: () => request<User[]>('/users'),
+  getUser: (id: string) => request<User>(`/users/${id}`),
+  updateUser: (id: string, u: Partial<User>) =>
+    request<User>(`/users/${id}`, { method: 'PATCH', body: json(u) }),
+
+  // Carts (one document per user)
+  getCartByUser: async (userId: string) =>
+    (await request<CartDoc[]>(`/carts?${where({ userId: { eq: userId } })}`))[0] ?? null,
+  createCart: (c: Omit<CartDoc, 'id'>) => request<CartDoc>('/carts', { method: 'POST', body: json(c) }),
+  updateCart: (id: string, c: Omit<CartDoc, 'id'>) =>
+    request<CartDoc>(`/carts/${id}`, { method: 'PUT', body: json(c) }),
+
+  // Saved delivery addresses
+  getAddresses: (userId: string) =>
+    request<Address[]>(`/addresses?${where({ userId: { eq: userId } })}&_sort=-createdAt`),
+  createAddress: (a: Omit<Address, 'id'>) =>
+    request<Address>('/addresses', { method: 'POST', body: json(a) }),
+  updateAddress: (id: string, a: Partial<Address>) =>
+    request<Address>(`/addresses/${id}`, { method: 'PATCH', body: json(a) }),
+  deleteAddress: (id: string) => request<Address>(`/addresses/${id}`, { method: 'DELETE' }),
+
+  // Orders
+  getOrders: () => request<Order[]>('/orders?_sort=-createdAt'),
+  getUserOrders: (userId: string) =>
+    request<Order[]>(`/orders?${where({ userId: { eq: userId } })}&_sort=-createdAt`),
+  getOrder: (id: string) => request<Order>(`/orders/${id}`),
+  createOrder: (o: Omit<Order, 'id'>) =>
+    request<Order>('/orders', { method: 'POST', body: json(o) }),
+  updateOrder: (id: string, o: Partial<Order>) =>
+    request<Order>(`/orders/${id}`, { method: 'PATCH', body: json(o) }),
+
+  // Contact messages
+  getMessages: () => request<Message[]>('/messages?_sort=-createdAt'),
+  createMessage: (m: Omit<Message, 'id'>) =>
+    request<Message>('/messages', { method: 'POST', body: json(m) }),
+  updateMessage: (id: string, m: Partial<Message>) =>
+    request<Message>(`/messages/${id}`, { method: 'PATCH', body: json(m) }),
+  deleteMessage: (id: string) => request<Message>(`/messages/${id}`, { method: 'DELETE' }),
+}
+
+export const formatPrice = (n: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
+export const discountPct = (p: Pick<Product, 'price' | 'mrp'>) =>
+  p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0
+
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+
+export const FREE_DELIVERY_AT = 499
+export const DELIVERY_FEE = 40
+export const deliveryFor = (subtotal: number) =>
+  subtotal >= FREE_DELIVERY_AT || subtotal === 0 ? 0 : DELIVERY_FEE
+
+/** "Flat 4B, Sunrise Apts, MG Road, Near City Mall" */
+export const addressStreet = (a: Pick<Address, 'line1' | 'line2' | 'landmark'>) =>
+  [a.line1, a.line2, a.landmark ? `Near ${a.landmark}` : ''].map((s) => s.trim()).filter(Boolean).join(', ')
+
+/** Full one-line address including city, state and PIN code */
+export const formatAddress = (a: Pick<Address, 'line1' | 'line2' | 'landmark' | 'city' | 'state' | 'pincode'>) =>
+  `${addressStreet(a)}, ${a.city}, ${a.state} – ${a.pincode}`
