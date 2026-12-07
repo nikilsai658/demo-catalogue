@@ -346,7 +346,7 @@ function Pack({ form, color, label, uid }: { form: ProductForm; color: string; l
 
 export function ProductVisual({
   form,
-  color = '#0b7a75',
+  color = '#1565c0',
   size = 'md',
   label,
   image,
@@ -411,7 +411,7 @@ export function ProductImage({
   size = 'md',
   color,
 }: {
-  product: Pick<Product, 'form' | 'brand' | 'name' | 'packSize' | 'prescription' | 'image' | 'category'>
+  product: Pick<Product, 'form' | 'brand' | 'name' | 'packSize' | 'image' | 'category'>
   size?: 'sm' | 'md' | 'lg'
   color?: string
 }) {
@@ -421,7 +421,7 @@ export function ProductImage({
       color={color ?? product.category?.color}
       size={size}
       image={product.image}
-      label={{ brand: product.brand || 'Brand', name: product.name || 'Product name', packSize: product.packSize, rx: product.prescription }}
+      label={{ brand: product.brand || 'Brand', name: product.name || 'Product name', packSize: product.packSize }}
     />
   )
 }

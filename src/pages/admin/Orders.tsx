@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { EmptyState, ErrorState, Modal, Spinner } from '../../components/ui'
 import { useToast } from '../../context/contexts'
 import { useAsync } from '../../hooks'
+import { printInvoices, printOrderList } from '../../printOrders'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../../types'
 
 export default function AdminOrders() {
@@ -55,6 +56,25 @@ export default function AdminOrders() {
           <h1>Orders</h1>
           <p className="muted">{orders?.length ?? 0} orders</p>
         </div>
+        <div className="row-gap sm">
+          <button
+            className="btn btn-ghost"
+            disabled={visible.length === 0}
+            onClick={() =>
+              printOrderList(
+                visible,
+                [filter ? `Status: ${filter}` : 'All orders', search.trim() && `Search: "${search.trim()}"`]
+                  .filter(Boolean)
+                  .join(' · '),
+              )
+            }
+          >
+            <Icon name="print" size={16} /> Print list
+          </button>
+          <button className="btn btn-ghost" disabled={visible.length === 0} onClick={() => printInvoices(visible)}>
+            <Icon name="receipt" size={16} /> Print invoices
+          </button>
+        </div>
       </div>
 
       <div className="chips-row">
@@ -88,7 +108,8 @@ export default function AdminOrders() {
                 <th>Items</th>
                 <th>Total</th>
                 <th>Status</th>
-                <th className="right">Details</th>
+                <th className="center">Invoice</th>
+                <th className="right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -117,9 +138,14 @@ export default function AdminOrders() {
                       ))}
                     </select>
                   </td>
+                  <td className="center">
+                    <button className="btn btn-ghost btn-sm order-btn" onClick={() => printInvoices([o])} title="Print invoice">
+                      <Icon name="print" size={15} /> Print
+                    </button>
+                  </td>
                   <td className="right">
-                    <button className="btn btn-ghost btn-sm" onClick={() => setViewing(o)}>
-                      View
+                    <button className="btn btn-ghost btn-sm order-btn" onClick={() => setViewing(o)} title="View order details">
+                      <Icon name="eye" size={15} /> View
                     </button>
                   </td>
                 </tr>
@@ -130,13 +156,17 @@ export default function AdminOrders() {
       )}
 
       {viewing && (
-        <Modal title={`Order #${viewing.id}`} onClose={() => setViewing(null)}>
+        <Modal title={`Order #${viewing.id}`} onClose={() => setViewing(null)} className="order-modal">
           <div className="stack">
-            <div className="row-between">
-              <span className="muted">{formatDate(viewing.createdAt)}</span>
+            <div className="order-modal-meta">
+              <span className="muted small">
+                <Icon name="clock" size={14} /> {formatDate(viewing.createdAt)}
+              </span>
               <span className={`status status-${viewing.status}`}>{viewing.status}</span>
             </div>
-            <div>
+
+            <section className="order-modal-section">
+              <h4>Customer</h4>
               <strong>{viewing.customer.name}</strong>
               <span className="muted small block">
                 {viewing.customer.email} · {viewing.customer.phone}
@@ -148,40 +178,57 @@ export default function AdminOrders() {
                   {viewing.customer.state ? `, ${viewing.customer.state}` : ''} – {viewing.customer.pincode}
                 </span>
               )}
-            </div>
-            <ul className="order-items">
-              {viewing.items.map((i) => (
-                <li key={i.productId}>
-                  <span>
-                    {i.quantity} × {i.name}
-                  </span>
-                  <span>{formatPrice(i.price * i.quantity)}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="summary-row">
-              <span>Subtotal</span>
-              <span>{formatPrice(viewing.subtotal)}</span>
-            </div>
-            <div className="summary-row">
-              <span>Delivery</span>
-              <span>{viewing.deliveryFee ? formatPrice(viewing.deliveryFee) : 'Free'}</span>
-            </div>
-            <div className="summary-row total">
-              <span>Total · {viewing.paymentMethod.toUpperCase()}</span>
-              <span>{formatPrice(viewing.total)}</span>
-            </div>
-            <div className="chips-row">
-              {ORDER_STATUSES.map((s) => (
-                <button
-                  key={s}
-                  className={`chip-btn ${viewing.status === s ? 'active' : ''}`}
-                  onClick={() => setStatus(viewing, s)}
-                  disabled={viewing.status === s}
-                >
-                  {s}
-                </button>
-              ))}
+            </section>
+
+            <section className="order-modal-section">
+              <h4>Items</h4>
+              <ul className="order-items">
+                {viewing.items.map((i) => (
+                  <li key={i.productId}>
+                    <span>
+                      {i.quantity} × {i.name}
+                    </span>
+                    <span>{formatPrice(i.price * i.quantity)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="summary-row">
+                <span>Subtotal</span>
+                <span>{formatPrice(viewing.subtotal)}</span>
+              </div>
+              <div className="summary-row">
+                <span>Delivery</span>
+                <span>{viewing.deliveryFee ? formatPrice(viewing.deliveryFee) : 'Free'}</span>
+              </div>
+              <div className="summary-row total">
+                <span>Total · {viewing.paymentMethod.toUpperCase()}</span>
+                <span>{formatPrice(viewing.total)}</span>
+              </div>
+            </section>
+
+            <section className="order-modal-section">
+              <h4>Update status</h4>
+              <div className="chips-row">
+                {ORDER_STATUSES.map((s) => (
+                  <button
+                    key={s}
+                    className={`chip-btn ${viewing.status === s ? 'active' : ''}`}
+                    onClick={() => setStatus(viewing, s)}
+                    disabled={viewing.status === s}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <div className="order-modal-actions">
+              <button className="btn btn-ghost" onClick={() => setViewing(null)}>
+                Close
+              </button>
+              <button className="btn btn-primary" onClick={() => printInvoices([viewing])}>
+                <Icon name="print" size={16} /> Print invoice
+              </button>
             </div>
           </div>
         </Modal>

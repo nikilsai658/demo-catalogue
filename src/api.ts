@@ -1,4 +1,4 @@
-import type { Address, CartDoc, Category, Message, Order, Paginated, Product, User } from './types'
+import type { Address, CartDoc, Category, Message, Order, Paginated, Product, Quotation, User } from './types'
 
 // All requests go through Vite's /api proxy to json-server (see vite.config.ts).
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
@@ -24,7 +24,8 @@ const json = (body: unknown) => JSON.stringify(body)
 export interface ProductQuery {
   search?: string
   categoryId?: string
-  prescription?: 'all' | 'otc' | 'rx'
+  /** Dose form, e.g. 'tablet', 'syrup' or 'device' (medical equipment) */
+  form?: string
   inStock?: boolean
   outOfStock?: boolean
   minPrice?: number
@@ -45,8 +46,7 @@ function productParams(q: ProductQuery): string {
   const term = q.search?.trim()
   if (term) w.or = [{ name: { contains: term } }, { brand: { contains: term } }, { composition: { contains: term } }]
   if (q.categoryId) w.categoryId = { eq: q.categoryId }
-  if (q.prescription === 'otc') w.prescription = { eq: false }
-  if (q.prescription === 'rx') w.prescription = { eq: true }
+  if (q.form) w.form = { eq: q.form }
   const stock: Record<string, number> = {}
   if (q.inStock) stock.gt = 0
   if (q.outOfStock) stock.lte = 0
@@ -62,6 +62,48 @@ function productParams(q: ProductQuery): string {
   p.set('_per_page', String(q.perPage ?? 12))
   p.set('_embed', 'category')
   return Object.keys(w).length ? `${where(w)}&${p}` : p.toString()
+}
+
+/** Shrinks an image in the browser (max 1000px side) before upload. */
+async function shrinkImage(file: File, maxSide = 1000): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+  const w = Math.round(bitmap.width * scale)
+  const h = Math.round(bitmap.height * scale)
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return file
+  const keepAlpha = file.type === 'image/png' || file.type === 'image/webp'
+  if (!keepAlpha) {
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, w, h)
+  }
+  ctx.drawImage(bitmap, 0, 0, w, h)
+  bitmap.close()
+  const type = keepAlpha ? 'image/png' : 'image/jpeg'
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.86))
+  return blob ?? file
+}
+
+/**
+ * Uploads a product photo. In development it is saved as a real file in
+ * public/products/ (see vite.config.ts) and its "/products/..." URL is returned.
+ */
+export async function uploadProductImage(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Please choose an image file (JPG, PNG or WebP).')
+  if (file.size > 15 * 1024 * 1024) throw new Error('Image is too large (max 15 MB).')
+  const body = file.type === 'image/gif' ? file : await shrinkImage(file)
+  let res: Response
+  try {
+    res = await fetch('/upload-image', { method: 'POST', headers: { 'Content-Type': body.type }, body })
+  } catch {
+    throw new Error('Could not reach the dev server to upload the image.')
+  }
+  const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
+  if (!res.ok || !data.url) throw new Error(data.error ?? `Upload failed (${res.status})`)
+  return data.url
 }
 
 export const api = {
@@ -123,6 +165,16 @@ export const api = {
   updateOrder: (id: string, o: Partial<Order>) =>
     request<Order>(`/orders/${id}`, { method: 'PATCH', body: json(o) }),
 
+  // Quotations
+  getQuotations: () => request<Quotation[]>('/quotations?_sort=-createdAt'),
+  getUserQuotations: (userId: string) =>
+    request<Quotation[]>(`/quotations?${where({ userId: { eq: userId } })}&_sort=-createdAt`),
+  createQuotation: (q: Omit<Quotation, 'id'>) =>
+    request<Quotation>('/quotations', { method: 'POST', body: json(q) }),
+  updateQuotation: (id: string, q: Partial<Quotation>) =>
+    request<Quotation>(`/quotations/${id}`, { method: 'PATCH', body: json(q) }),
+  deleteQuotation: (id: string) => request<Quotation>(`/quotations/${id}`, { method: 'DELETE' }),
+
   // Contact messages
   getMessages: () => request<Message[]>('/messages?_sort=-createdAt'),
   createMessage: (m: Omit<Message, 'id'>) =>
@@ -134,6 +186,9 @@ export const api = {
 
 export const formatPrice = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
+/** Product price for shoppers; 0 means the price hasn't been set yet. */
+export const displayPrice = (n: number) => (n > 0 ? formatPrice(n) : 'Price on request')
 
 export const discountPct = (p: Pick<Product, 'price' | 'mrp'>) =>
   p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0

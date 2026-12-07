@@ -159,7 +159,7 @@ export function AddressBook({
     line2: '',
     landmark: '',
     city: addresses.length ? '' : (user.city ?? ''),
-    state: addresses.length ? '' : 'Telangana',
+    state: addresses.length ? '' : 'Tamil Nadu',
     pincode: addresses.length ? '' : (user.pincode ?? ''),
     isDefault: addresses.length === 0,
   }
@@ -316,10 +316,10 @@ function AddressForm({
           <input inputMode="numeric" maxLength={10} value={d.altPhone} onChange={set('altPhone', true)} placeholder="Another number we can call" />,
         )}
         {field('line1', 'Flat / House no., Building', <input autoComplete="address-line1" value={d.line1} onChange={set('line1')} placeholder="e.g. Flat 4B, Sunrise Apartments" />, 'span-2')}
-        {field('line2', 'Street, Area, Locality', <input autoComplete="address-line2" value={d.line2} onChange={set('line2')} placeholder="e.g. 12 MG Road, Ameerpet" />, 'span-2')}
+        {field('line2', 'Street, Area, Locality', <input autoComplete="address-line2" value={d.line2} onChange={set('line2')} placeholder="e.g. Gnanambal Garden 2nd St, Ayanavaram" />, 'span-2')}
         {field('landmark', 'Landmark (optional)', <input value={d.landmark} onChange={set('landmark')} placeholder="e.g. Opposite City Mall" />, 'span-2')}
         {field('pincode', 'PIN code', <input inputMode="numeric" autoComplete="postal-code" maxLength={6} value={d.pincode} onChange={set('pincode', true)} placeholder="6-digit PIN" />)}
-        {field('city', 'City / Town', <input autoComplete="address-level2" value={d.city} onChange={set('city')} placeholder="e.g. Hyderabad" />)}
+        {field('city', 'City / Town', <input autoComplete="address-level2" value={d.city} onChange={set('city')} placeholder="e.g. Chennai" />)}
         {field(
           'state',
           'State',

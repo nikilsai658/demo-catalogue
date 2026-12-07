@@ -1,31 +1,51 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, discountPct, formatPrice } from '../api'
+import { api, discountPct, displayPrice, formatPrice } from '../api'
 import { Icon, type IconName } from '../components/Icon'
 import { ProductCard } from '../components/ProductCard'
 import { ProductImage, ProductVisual } from '../components/ProductVisual'
 import { ErrorState, Spinner } from '../components/ui'
 import { useAsync } from '../hooks'
-import type { Product, ProductForm } from '../types'
-
-const CATEGORY_FORM: Record<string, ProductForm> = {
-  'pain-relief': 'tablet',
-  'cold-flu': 'syrup',
-  vitamins: 'capsule',
-  diabetes: 'device',
-  'skin-care': 'cream',
-  digestive: 'powder',
-  'heart-care': 'tablet',
-  'baby-care': 'drops',
-  devices: 'device',
-}
+import type { Product } from '../types'
 
 const PERKS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'shield', title: 'Genuine products', text: 'Sourced from licensed distributors' },
   { icon: 'truck', title: 'Fast delivery', text: 'Free above ₹499' },
-  { icon: 'rx', title: 'Easy prescriptions', text: 'Checked by registered pharmacists' },
+  { icon: 'tag', title: 'Honest prices', text: 'Discounts on everyday essentials' },
   { icon: 'phone', title: 'Pharmacist support', text: 'Help with medicines & orders' },
 ]
+
+const CATEGORY_ICONS: Record<string, IconName> = {
+  'pain-relief': 'pill',
+  'cold-flu': 'thermometer',
+  vitamins: 'star',
+  diabetes: 'chart',
+  'skin-care': 'droplet',
+  digestive: 'stomach',
+  'heart-care': 'heart',
+  'baby-care': 'baby',
+  devices: 'box',
+  'eye-ear-care': 'eye',
+  'oral-care': 'tooth',
+  'womens-health': 'venus',
+  allergy: 'alert',
+  'first-aid': 'plus',
+  ayurveda: 'leaf',
+  // MAPEX brand families
+  acepex: 'pill',
+  oflopex: 'shield',
+  coldmap: 'thermometer',
+  montepex: 'alert',
+  panpex: 'stomach',
+  iropex: 'droplet',
+  mv: 'star',
+  galvapex: 'chart',
+  glimapex: 'chart',
+  voglipex: 'chart',
+  telipex: 'heart',
+  rozupex: 'heart',
+  pregamap: 'pill',
+}
 
 /** Right side of the hero: a rotating featured product with supporting cards and trust badges. */
 function HeroShowcase({ mains, sides }: { mains: Product[]; sides: Product[] }) {
@@ -44,7 +64,7 @@ function HeroShowcase({ mains, sides }: { mains: Product[]; sides: Product[] }) 
       <div className="sc">
         <div className="sc-ring" aria-hidden="true" />
         <div className="sc-main sc-main-empty">
-          <ProductVisual form="capsule" color="#2f9e44" />
+          <ProductVisual form="capsule" color="#339af0" />
         </div>
       </div>
     )
@@ -73,10 +93,12 @@ function HeroShowcase({ mains, sides }: { mains: Product[]; sides: Product[] }) 
             {main.brand} · {main.packSize}
           </span>
           <div className="sc-row">
-            <span className="sc-rating">
-              <Icon name="star" size={13} className="star" /> {main.rating.toFixed(1)}
-              <span>({main.reviews.toLocaleString()})</span>
-            </span>
+            {main.reviews > 0 && (
+              <span className="sc-rating">
+                <Icon name="star" size={13} className="star" /> {main.rating.toFixed(1)}
+                <span>({main.reviews.toLocaleString()})</span>
+              </span>
+            )}
             <span className={`sc-stock ${inStock ? 'ok' : 'no'}`}>{inStock ? 'In stock' : 'Out of stock'}</span>
           </div>
           <div className="sc-foot">
@@ -115,7 +137,7 @@ function HeroShowcase({ mains, sides }: { mains: Product[]; sides: Product[] }) 
           <span className="sc-mini-text">
             <strong>{p.name}</strong>
             <span>
-              <b>{formatPrice(p.price)}</b>
+              <b>{displayPrice(p.price)}</b>
               {p.mrp > p.price && <s>{formatPrice(p.mrp)}</s>}
             </span>
           </span>
@@ -171,7 +193,7 @@ export default function Home() {
             </h1>
             <p>
               Medicines, vitamins, personal care and health devices from trusted brands, with honest prices and
-              every prescription checked by a pharmacist.
+              friendly pharmacist support.
             </p>
             <div className="hero-cta">
               <Link to="/catalogue" className="btn btn-primary btn-lg">
@@ -225,7 +247,7 @@ export default function Home() {
             <div className="section-head">
               <div>
                 <span className="eyebrow">Browse</span>
-                <h2>Shop by category</h2>
+                <h2>Shop by brand</h2>
               </div>
               <Link to="/catalogue" className="link">
                 View all <Icon name="arrowRight" size={16} />
@@ -234,30 +256,27 @@ export default function Home() {
             <div className="category-grid">
               {categories.map((c) => {
                 const inCat = products.filter((p) => p.categoryId === c.id)
-                const cover = inCat.find((p) => p.image)
                 return (
-                  <Link key={c.id} to={`/catalogue?category=${c.id}`} className="category-card" style={{ ['--cat' as string]: c.color }}>
-                    <div className="category-media">
-                      {cover ? (
-                        <ProductImage product={cover} />
-                      ) : (
-                        <ProductVisual form={CATEGORY_FORM[c.slug] ?? 'tablet'} color={c.color} />
-                      )}
-                    </div>
+                  <Link key={c.id} to={`/catalogue?category=${c.id}`} className="category-card">
+                    <span className="category-mark" aria-hidden="true">
+                      <Icon name={CATEGORY_ICONS[c.slug] ?? 'grid'} size={22} />
+                    </span>
                     <div className="category-body">
                       <strong>{c.name}</strong>
-                      <span className="muted small">
+                      <span className="category-count">
                         {inCat.length} product{inCat.length === 1 ? '' : 's'}
                       </span>
                     </div>
-                    <Icon name="arrowRight" size={16} className="category-arrow" />
+                    <span className="category-arrow">
+                      <Icon name="arrowRight" size={15} />
+                    </span>
                   </Link>
                 )
               })}
             </div>
           </section>
 
-          <section className="container section">
+          <section className="container section featured-section">
             <div className="section-head">
               <div>
                 <span className="eyebrow">Handpicked</span>
@@ -279,9 +298,9 @@ export default function Home() {
       <section className="container section">
         <div className="cta-band">
           <div>
-            <span className="cta-eyebrow">Prescription medicines</span>
-            <h2>Have a prescription?</h2>
-            <p>Add your medicines to the cart and our pharmacist will verify your prescription before dispatch.</p>
+            <span className="cta-eyebrow">Health essentials</span>
+            <h2>Everything you need, in one place</h2>
+            <p>Medicines, wellness products and medical equipment from trusted brands, delivered to your door.</p>
           </div>
           <Link to="/catalogue" className="btn btn-light btn-lg">
             Order now <Icon name="arrowRight" size={18} />

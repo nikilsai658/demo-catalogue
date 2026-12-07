@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { discountPct, formatPrice } from '../api'
+import { discountPct, displayPrice, formatPrice } from '../api'
 import { useAddToCart } from '../context/contexts'
 import type { Product } from '../types'
 import { Icon } from './Icon'
@@ -16,11 +16,6 @@ export function ProductCard({ product }: { product: Product }) {
         <ProductImage product={product} />
         <div className="badges">
           {off > 0 && <span className="badge badge-sale">{off}% OFF</span>}
-          {product.prescription && (
-            <span className="badge badge-rx" title="Prescription required">
-              Rx
-            </span>
-          )}
         </div>
       </Link>
       <div className="product-card-body">
@@ -31,13 +26,15 @@ export function ProductCard({ product }: { product: Product }) {
         <span className="muted small product-card-meta">
           {product.brand} · {product.packSize}
         </span>
-        <div className="rating small product-card-rating">
-          <Icon name="star" size={14} className="star" />
-          {product.rating.toFixed(1)} <span className="muted">({product.reviews.toLocaleString()})</span>
-        </div>
+        {product.reviews > 0 && (
+          <div className="rating small product-card-rating">
+            <Icon name="star" size={14} className="star" />
+            {product.rating.toFixed(1)} <span className="muted">({product.reviews.toLocaleString()})</span>
+          </div>
+        )}
         <div className="product-card-foot">
           <div className="price">
-            <strong>{formatPrice(product.price)}</strong>
+            <strong>{displayPrice(product.price)}</strong>
             {product.mrp > product.price && <s className="muted small">{formatPrice(product.mrp)}</s>}
           </div>
           <button

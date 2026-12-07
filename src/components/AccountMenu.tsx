@@ -71,6 +71,12 @@ export function AccountMenu({ user, onLogout }: { user: MenuUser; onLogout: () =
           <Link to="/account" role="menuitem" className="account-item">
             <Icon name="user" size={16} /> My account
           </Link>
+          <Link to="/account/quotations" role="menuitem" className="account-item">
+            <Icon name="rx" size={16} /> My quotations
+          </Link>
+          <Link to="/account/orders" role="menuitem" className="account-item">
+            <Icon name="receipt" size={16} /> My orders
+          </Link>
           <button type="button" role="menuitem" className="account-item danger" onClick={onLogout}>
             <Icon name="logout" size={16} /> Logout
           </button>

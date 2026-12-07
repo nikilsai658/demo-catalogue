@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
@@ -66,17 +66,43 @@ export function Pagination({
   )
 }
 
+/** Height of the visible part of the sticky site header (0 when there is none). */
+function useHeaderOffset(enabled: boolean) {
+  const [offset, setOffset] = useState(0)
+  useEffect(() => {
+    if (!enabled) return
+    const header = document.querySelector<HTMLElement>('.site-header')
+    if (!header) return
+    const measure = () => setOffset(Math.max(0, Math.round(header.getBoundingClientRect().bottom)))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(header)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [enabled])
+  return offset
+}
+
 export function Modal({
   title,
   onClose,
   children,
   wide,
+  className = '',
+  belowHeader,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  className?: string
+  /** Keep the site header visible: the overlay starts under it instead of covering it. */
+  belowHeader?: boolean
 }) {
+  const headerOffset = useHeaderOffset(!!belowHeader)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -88,8 +114,12 @@ export function Modal({
   }, [onClose])
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className={`modal-backdrop ${belowHeader ? 'below-header' : ''}`}
+      style={belowHeader ? ({ top: headerOffset, '--header-offset': `${headerOffset}px` } as CSSProperties) : undefined}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className={`modal ${wide ? 'modal-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

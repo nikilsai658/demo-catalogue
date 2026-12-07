@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, discountPct, formatPrice } from '../api'
+import { api, discountPct, displayPrice, formatPrice } from '../api'
 import { Icon } from '../components/Icon'
 import { ProductCard } from '../components/ProductCard'
 import { ProductImage } from '../components/ProductVisual'
@@ -75,22 +75,18 @@ export default function ProductDetail() {
           <p className="muted">{product.composition}</p>
 
           <div className="detail-meta">
-            <span className="rating">
-              <Icon name="star" size={16} className="star" /> {product.rating.toFixed(1)}
-              <span className="muted"> · {product.reviews.toLocaleString()} reviews</span>
-            </span>
+            {product.reviews > 0 && (
+              <span className="rating">
+                <Icon name="star" size={16} className="star" /> {product.rating.toFixed(1)}
+                <span className="muted"> · {product.reviews.toLocaleString()} reviews</span>
+              </span>
+            )}
             <span className="chip">{product.packSize}</span>
             <span className="chip chip-cap">{product.form}</span>
           </div>
 
-          {product.prescription && (
-            <div className="notice">
-              <Icon name="rx" /> <span>Prescription required. A pharmacist will verify your prescription before dispatch.</span>
-            </div>
-          )}
-
           <div className="detail-price">
-            <strong>{formatPrice(product.price)}</strong>
+            <strong>{displayPrice(product.price)}</strong>
             {product.mrp > product.price && (
               <>
                 <s className="muted">MRP {formatPrice(product.mrp)}</s>

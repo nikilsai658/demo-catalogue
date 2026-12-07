@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { api } from '../../api'
 import { Icon, type IconName } from '../../components/Icon'
 import { useAuth } from '../../context/contexts'
+import { EXPIRY_WARN_DAYS, expiryCounts } from '../../expiry'
 
 type NavItem = { to: string; label: string; icon: IconName; end?: boolean }
 
@@ -11,13 +13,15 @@ const SECTIONS: { title: string; links: NavItem[] }[] = [
     title: 'Catalogue',
     links: [
       { to: '/admin/products', label: 'Products', icon: 'box' },
-      { to: '/admin/categories', label: 'Categories', icon: 'tag' },
+      { to: '/admin/categories', label: 'Brands', icon: 'tag' },
+      { to: '/admin/expiry', label: 'Expiry alerts', icon: 'bell' },
     ],
   },
   {
     title: 'Sales',
     links: [
       { to: '/admin/orders', label: 'Orders', icon: 'receipt' },
+      { to: '/admin/quotations', label: 'Quotations', icon: 'rx' },
       { to: '/admin/users', label: 'Customers', icon: 'users' },
     ],
   },
@@ -54,6 +58,36 @@ export default function AdminLayout() {
     window.scrollTo(0, 0)
   }, [pathname])
 
+  // Expiry notifications: refreshed on every admin page change
+  const [expiry, setExpiry] = useState({ expired: 0, soon: 0, total: 0 })
+  useEffect(() => {
+    let alive = true
+    api
+      .getAllProducts()
+      .then((ps) => alive && setExpiry(expiryCounts(ps)))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [pathname])
+
+  // New quotation requests: refreshed on page change and every 30 seconds
+  const [newQuotes, setNewQuotes] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      api
+        .getQuotations()
+        .then((qs) => alive && setNewQuotes(qs.filter((q) => q.status === 'new').length))
+        .catch(() => {})
+    load()
+    const t = setInterval(load, 30_000)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [pathname])
+
   const current =
     ALL_LINKS.find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to))) ?? ALL_LINKS[0]
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -81,6 +115,19 @@ export default function AdminLayout() {
                 <NavLink key={l.to} to={l.to} end={l.end} className="admin-menu-link">
                   <Icon name={l.icon} size={18} />
                   <span>{l.label}</span>
+                  {l.to === '/admin/expiry' && expiry.total > 0 && (
+                    <span
+                      className={`admin-menu-badge ${expiry.expired ? 'danger' : 'warn'}`}
+                      title={`${expiry.expired} expired · ${expiry.soon} expiring within ${EXPIRY_WARN_DAYS} days`}
+                    >
+                      {expiry.total}
+                    </span>
+                  )}
+                  {l.to === '/admin/quotations' && newQuotes > 0 && (
+                    <span className="admin-menu-badge info" title={`${newQuotes} new quotation request${newQuotes > 1 ? 's' : ''}`}>
+                      {newQuotes}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -126,6 +173,28 @@ export default function AdminLayout() {
             <strong>{current.label}</strong>
           </div>
           <span className="admin-date">{today}</span>
+          <Link
+            to="/admin/quotations"
+            className="admin-icon-btn admin-bell"
+            aria-label={`Quotation requests: ${newQuotes} new`}
+            title={newQuotes ? `${newQuotes} new quotation request${newQuotes > 1 ? 's' : ''}` : 'No new quotation requests'}
+          >
+            <Icon name="rx" size={20} />
+            {newQuotes > 0 && <span className="admin-bell-count info">{newQuotes}</span>}
+          </Link>
+          <Link
+            to="/admin/expiry"
+            className="admin-icon-btn admin-bell"
+            aria-label={`Expiry alerts: ${expiry.expired} expired, ${expiry.soon} expiring soon`}
+            title={
+              expiry.total
+                ? `${expiry.expired} expired · ${expiry.soon} expiring within 2 months`
+                : 'No expiry alerts'
+            }
+          >
+            <Icon name="bell" size={20} />
+            {expiry.total > 0 && <span className={`admin-bell-count ${expiry.expired ? 'danger' : 'warn'}`}>{expiry.total}</span>}
+          </Link>
         </header>
 
         <main className="admin-content">

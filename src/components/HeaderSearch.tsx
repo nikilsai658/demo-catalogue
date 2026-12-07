@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { api, formatPrice } from '../api'
+import { api, displayPrice } from '../api'
 import { useDebounced } from '../hooks'
 import type { Category, Product } from '../types'
+import { useVoiceSearch } from '../voiceSearch'
 import { Icon } from './Icon'
 import { ProductImage } from './ProductVisual'
 
@@ -113,14 +114,27 @@ export function HeaderSearch() {
     navigate(to)
   }
 
+  const searchFor = (text: string) => {
+    if (!text) return go('/catalogue')
+    // Typed/spoke an exact category name? Open that category filter directly
+    const exact = categories.find((c) => c.name.toLowerCase() === text.toLowerCase())
+    go(exact ? `/catalogue?category=${encodeURIComponent(exact.id)}` : `/catalogue?q=${encodeURIComponent(text)}`)
+  }
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (active >= 0 && suggestions[active]) return go(suggestions[active].to)
-    if (!term) return go('/catalogue')
-    // Typed an exact category name? Open that category filter directly
-    const exact = categories.find((c) => c.name.toLowerCase() === term.toLowerCase())
-    go(exact ? `/catalogue?category=${encodeURIComponent(exact.id)}` : `/catalogue?q=${encodeURIComponent(term)}`)
+    searchFor(term)
   }
+
+  const voice = useVoiceSearch({
+    onInterim: (text) => {
+      setQ(text)
+      setActive(-1)
+    },
+    // Strip trailing punctuation some recognizers add ("Paracetamol.")
+    onFinal: (text) => searchFor(text.replace(/[.?!]+$/, '').trim()),
+  })
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
@@ -152,20 +166,40 @@ export function HeaderSearch() {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Search medicines, brands, health products…"
+        placeholder={voice.listening ? 'Listening… speak now' : 'Search medicines, brands, health products…'}
         aria-label="Search products"
         role="combobox"
         aria-expanded={showPanel}
         aria-controls="header-search-panel"
         aria-autocomplete="list"
         autoComplete="off"
+        className={voice.supported ? 'has-voice' : undefined}
       />
+
+      {voice.supported && (
+        <button
+          type="button"
+          className={`hs-voice ${voice.listening ? 'listening' : ''}`}
+          onClick={voice.listening ? voice.stop : voice.start}
+          aria-label={voice.listening ? 'Stop voice search' : 'Search by voice'}
+          aria-pressed={voice.listening}
+          title={voice.listening ? 'Stop listening' : 'Search by voice'}
+        >
+          <Icon name="mic" size={18} />
+        </button>
+      )}
+
+      {voice.error && (
+        <div className="hs-voice-error" role="alert">
+          {voice.error}
+        </div>
+      )}
 
       {showPanel && (
         <div className="hs-panel" id="header-search-panel" role="listbox">
           {matchedCategories.length > 0 && (
             <div className="hs-group">
-              <div className="hs-label">Categories</div>
+              <div className="hs-label">Brands</div>
               {matchedCategories.map((c, i) => (
                 <button
                   type="button"
@@ -180,7 +214,7 @@ export function HeaderSearch() {
                   <span className="hs-name">
                     <Highlight text={c.name} term={term} />
                   </span>
-                  <span className="hs-hint">Filter category</span>
+                  <span className="hs-hint">View brand</span>
                 </button>
               ))}
             </div>
@@ -216,7 +250,7 @@ export function HeaderSearch() {
                         {p.brand} · {p.category?.name ?? p.packSize}
                       </span>
                     </span>
-                    <span className="hs-price">{formatPrice(p.price)}</span>
+                    <span className="hs-price">{displayPrice(p.price)}</span>
                   </button>
                 )
               })

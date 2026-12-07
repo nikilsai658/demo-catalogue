@@ -4,9 +4,12 @@ import { api, deliveryFor, formatDate, formatPrice } from '../api'
 import { AddressBook } from '../components/AddressBook'
 import { Icon } from '../components/Icon'
 import { ProductImage } from '../components/ProductVisual'
+import { ReorderButton } from '../components/ReorderButton'
 import { ErrorState, Spinner } from '../components/ui'
 import { useAuth, useCart, useToast } from '../context/contexts'
 import { useAsync } from '../hooks'
+import { formatDay } from '../quotation'
+import { QuoteStatus } from './MyQuotations'
 import type { ProfileFields } from '../types'
 
 const initials = (name: string) =>
@@ -21,6 +24,7 @@ export default function Account() {
   const { user, isAdmin } = useAuth()
   const cart = useCart()
   const orders = useAsync(() => api.getUserOrders(user!.id), [user?.id])
+  const quotes = useAsync(() => api.getUserQuotations(user!.id), [user?.id])
 
   if (!user) return null
 
@@ -48,7 +52,7 @@ export default function Account() {
         )}
       </div>
 
-      <div className="stat-grid account-stats">
+      <div className="stat-grid account-stats has-quotes">
         <Link to="/cart" className="card stat">
           <span className="stat-icon">
             <Icon name="cart" />
@@ -65,6 +69,16 @@ export default function Account() {
           <strong className="stat-value">{orders.data ? orders.data.length : '…'}</strong>
           <span className="muted small">
             {orders.data ? `${orders.data.filter((o) => o.status === 'delivered').length} delivered` : 'loading'}
+          </span>
+        </Link>
+        <Link to="/account/quotations" className="card stat">
+          <span className="stat-icon">
+            <Icon name="rx" />
+          </span>
+          <span className="muted small">Quotations</span>
+          <strong className="stat-value">{quotes.data ? quotes.data.length : '…'}</strong>
+          <span className="muted small">
+            {quotes.data ? `${quotes.data.filter((q) => q.status === 'new' || q.status === 'contacted').length} open` : 'loading'}
           </span>
         </Link>
         <div className="card stat">
@@ -121,6 +135,45 @@ export default function Account() {
                       {formatPrice(o.total)}
                       <span className="block">
                         <span className={`status status-${o.status}`}>{o.status}</span>
+                      </span>
+                      <ReorderButton order={o} className="btn btn-outline btn-sm order-reorder-sm" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <h3>My quotations</h3>
+              <Link to="/account/quotations" className="link small">
+                View all
+              </Link>
+            </div>
+            {quotes.loading && !quotes.data ? (
+              <Spinner />
+            ) : quotes.error ? (
+              <ErrorState message={quotes.error} onRetry={quotes.reload} />
+            ) : !quotes.data?.length ? (
+              <p className="muted">
+                No quotations yet. Use <strong>Request quotation</strong> in your <Link to="/cart" className="link">cart</Link> to
+                get a formal price quote.
+              </p>
+            ) : (
+              <ul className="simple-list">
+                {quotes.data.slice(0, 4).map((q) => (
+                  <li key={q.id}>
+                    <span>
+                      <strong>{q.number}</strong>
+                      <span className="muted small block">
+                        {formatDay(q.createdAt)} · {q.items.reduce((n, i) => n + i.quantity, 0)} items · valid till {formatDay(q.validUntil)}
+                      </span>
+                    </span>
+                    <span className="right">
+                      {formatPrice(q.total)}
+                      <span className="block">
+                        <QuoteStatus q={q} />
                       </span>
                     </span>
                   </li>

@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { FREE_DELIVERY_AT, deliveryFor, formatPrice } from '../api'
 import { Icon } from '../components/Icon'
 import { ProductImage } from '../components/ProductVisual'
+import { RequestQuotation } from '../components/Quotation'
 import { EmptyState, Spinner } from '../components/ui'
 import { useAuth, useCart } from '../context/contexts'
 
@@ -10,7 +11,6 @@ export default function Cart() {
   const { ready, lines, subtotal, setQty, remove, clear } = useCart()
   const { user } = useAuth()
   const delivery = deliveryFor(subtotal)
-  const needsRx = lines.some((l) => l.product.prescription)
 
   if (!ready) return <Spinner label="Loading your cart…" />
 
@@ -51,7 +51,6 @@ export default function Cart() {
                 <span className="muted small">
                   {product.brand} · {product.packSize}
                 </span>
-                {product.prescription && <span className="badge badge-rx">Rx required</span>}
               </div>
               <div className="qty qty-sm">
                 <button onClick={() => setQty(product.id, quantity - 1)} aria-label="Decrease">
@@ -91,14 +90,11 @@ export default function Cart() {
             <span>Total</span>
             <span>{formatPrice(subtotal + delivery)}</span>
           </div>
-          {needsRx && (
-            <div className="notice small">
-              <Icon name="rx" size={16} /> Your cart contains prescription items. Keep your prescription ready.
-            </div>
-          )}
           <Link to="/checkout" className="btn btn-primary btn-lg full">
             Proceed to checkout
           </Link>
+          <RequestQuotation />
+          <p className="muted small quote-cart-hint">Need a formal price quote for a clinic, pharmacy or bulk order? Request a quotation.</p>
           <Link to="/catalogue" className="btn btn-ghost full">
             Continue shopping
           </Link>

@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, formatDate, formatPrice } from '../api'
 import { Icon, type IconName } from '../components/Icon'
+import { ReorderButton } from '../components/ReorderButton'
 import { EmptyState, ErrorState, Spinner } from '../components/ui'
 import { useAuth, useToast } from '../context/contexts'
 import { useAsync } from '../hooks'
+import { STORE, STORE_ADDRESS, STORE_MAP_QUERY } from '../store'
 
 export function MyOrders() {
   const { user } = useAuth()
@@ -50,6 +52,12 @@ export function MyOrders() {
                 <span>Total</span>
                 <span>{formatPrice(o.total)}</span>
               </div>
+              <div className="order-card-actions">
+                <span className="muted small">
+                  {o.items.reduce((n, i) => n + i.quantity, 0)} item{o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? '' : 's'}
+                </span>
+                <ReorderButton order={o} className="btn btn-primary btn-sm" />
+              </div>
             </div>
           ))}
         </div>
@@ -58,18 +66,18 @@ export function MyOrders() {
   )
 }
 
-const CONTACT_TOPICS = ['General enquiry', 'Order support', 'Prescription help', 'Product information', 'Feedback']
+const CONTACT_TOPICS = ['General enquiry', 'Order support', 'Product information', 'Feedback']
 const MESSAGE_MAX = 1000
 
 const CONTACT_CHANNELS: { icon: IconName; title: string; value: string; note: string; href: string; external?: boolean }[] = [
-  { icon: 'phone', title: 'Call us', value: '1800-123-4567', note: 'Toll free · 24×7 pharmacist helpline', href: 'tel:18001234567' },
-  { icon: 'mail', title: 'Email us', value: 'care@aadityapharmex.com', note: 'We reply within a few hours', href: 'mailto:care@aadityapharmex.com' },
+  { icon: 'phone', title: 'Call us', value: STORE.phone, note: 'Orders & enquiries', href: STORE.phoneHref },
+  { icon: 'mail', title: 'Email us', value: STORE.emails[0], note: `Also: ${STORE.emails[1]}`, href: `mailto:${STORE.emails[0]}` },
   {
     icon: 'pin',
     title: 'Visit our store',
-    value: '12 MG Road, Hyderabad 500001',
+    value: `${STORE.area}, ${STORE.city} – ${STORE.pincode}`,
     note: 'Open in Google Maps',
-    href: 'https://www.google.com/maps/search/?api=1&query=12+MG+Road+Hyderabad+500001',
+    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(STORE_MAP_QUERY)}`,
     external: true,
   },
 ]
@@ -80,19 +88,108 @@ const HOURS: [string, string][] = [
   ['Sunday & holidays', '10:00 AM – 6:00 PM'],
 ]
 
+const STORE_QUERY = encodeURIComponent(STORE_MAP_QUERY)
+const MAP_EMBED = `https://maps.google.com/maps?q=${STORE_QUERY}&z=15&output=embed`
+const MAP_DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${STORE_QUERY}`
+
+/** Opening hours as [open, close] in 24h hours, indexed by day (0 = Sunday). */
+const OPEN_HOURS: [number, number][] = [[10, 18], [8, 22], [8, 22], [8, 22], [8, 22], [8, 22], [9, 21]]
+
+function storeStatus(now = new Date()) {
+  const [open, close] = OPEN_HOURS[now.getDay()]
+  const h = now.getHours() + now.getMinutes() / 60
+  const fmt = (x: number) => `${((x + 11) % 12) + 1}:00 ${x < 12 ? 'AM' : 'PM'}`
+  if (h >= open && h < close) return { open: true, text: `Open now · closes ${fmt(close)}` }
+  if (h < open) return { open: false, text: `Closed · opens today at ${fmt(open)}` }
+  const [nextOpen] = OPEN_HOURS[(now.getDay() + 1) % 7]
+  return { open: false, text: `Closed · opens tomorrow at ${fmt(nextOpen)}` }
+}
+
+function StoreLocation() {
+  const { notify } = useToast()
+  const status = storeStatus()
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${STORE.name}, ${STORE_ADDRESS}`)
+      notify('Address copied')
+    } catch {
+      notify('Could not copy the address', 'error')
+    }
+  }
+
+  return (
+    <section className="container ct-location" aria-labelledby="ct-location-title">
+      <div className="ct-faq-head">
+        <h2 id="ct-location-title">Find us</h2>
+        <p>Visit our store to pick up orders or speak with a pharmacist in person.</p>
+      </div>
+      <div className="ct-card ct-location-card">
+        <div className="ct-map">
+          <iframe
+            title={`Map showing ${STORE.name}, ${STORE_ADDRESS}`}
+            src={MAP_EMBED}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </div>
+        <div className="ct-location-info">
+          <span className={`ct-open ${status.open ? 'is-open' : 'is-closed'}`}>
+            <span className="ct-open-dot" aria-hidden="true" />
+            {status.text}
+          </span>
+          <div className="ct-address">
+            <span className="ct-channel-icon">
+              <Icon name="pin" size={18} />
+            </span>
+            <div>
+              <strong>{STORE.name}</strong>
+              {STORE.addressLines.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+              <span className="ct-landmark">
+                Phone: {STORE.phone}
+              </span>
+            </div>
+          </div>
+          <ul className="ct-location-facts">
+            <li>
+              <Icon name="truck" size={15} /> Free pickup of online orders
+            </li>
+            <li>
+              <Icon name="shield" size={15} /> Pharmacist on duty during store hours
+            </li>
+            <li>
+              <Icon name="check" size={15} /> Parking available nearby
+            </li>
+          </ul>
+          <div className="ct-location-actions">
+            <a href={MAP_DIRECTIONS} target="_blank" rel="noreferrer" className="btn btn-primary">
+              <Icon name="pin" size={16} /> Get directions
+            </a>
+            <a href={STORE.phoneHref} className="btn btn-outline">
+              <Icon name="phone" size={16} /> Call store
+            </a>
+            <button type="button" className="btn btn-ghost" onClick={copy}>
+              Copy address
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 const FAQS: [string, string][] = [
   [
     'How long does delivery take?',
-    'Most orders are delivered within 24–48 hours in Hyderabad and 3–5 working days elsewhere. Delivery is free on orders above ₹499.',
-  ],
-  [
-    'How do I order prescription (Rx) medicines?',
-    'Add the medicine to your cart and place the order. Our registered pharmacist will contact you to verify your prescription before dispatch.',
+    'Most orders are delivered within 24–48 hours in Chennai and 3–5 working days elsewhere. Delivery is free on orders above ₹499.',
   ],
   ['Which payment methods do you accept?', 'You can pay by cash, UPI or card on delivery.'],
   [
     'Can I return or cancel an order?',
-    'Orders can be cancelled any time before dispatch. Unopened, non-prescription products can be returned within 7 days of delivery.',
+    'Orders can be cancelled any time before dispatch. Unopened products can be returned within 7 days of delivery.',
   ],
 ]
 
@@ -131,7 +228,7 @@ export function Contact() {
       <section className="ct-hero">
         <div className="container">
           <h1>Contact us</h1>
-          <p>Questions about a medicine, an order or a prescription? Our team of pharmacists is here to help.</p>
+          <p>Questions about a medicine or an order? Our team of pharmacists is here to help.</p>
         </div>
       </section>
 
@@ -259,21 +356,14 @@ export function Contact() {
               ))}
             </dl>
             <p className="ct-hours-note">
-              <Icon name="phone" size={14} /> Phone helpline is open 24×7, including holidays.
+              <Icon name="phone" size={14} /> Call {STORE.phone} during store hours.
             </p>
           </div>
 
-          <div className="ct-card ct-rx">
-            <span className="ct-channel-icon">
-              <Icon name="rx" size={18} />
-            </span>
-            <div>
-              <strong>Need help with a prescription?</strong>
-              <p>Speak to a registered pharmacist about dosage, substitutes or side effects — free of charge.</p>
-            </div>
-          </div>
         </aside>
       </div>
+
+      <StoreLocation />
 
       <section className="container ct-faq" aria-labelledby="ct-faq-title">
         <div className="ct-faq-head">

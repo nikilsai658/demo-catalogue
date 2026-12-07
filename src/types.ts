@@ -28,7 +28,8 @@ export interface Product {
   stock: number
   form: ProductForm
   packSize: string
-  prescription: boolean
+  /** Legacy field kept so older data still loads; no longer shown anywhere. */
+  prescription?: boolean
   rating: number
   reviews: number
   featured: boolean
@@ -36,6 +37,8 @@ export interface Product {
   description: string
   dosage: string
   sideEffects: string
+  /** Expiry date of the current batch, as YYYY-MM-DD */
+  expiryDate?: string
   /** Photo URL (local /products/... file or any https URL). Falls back to a drawn pack shot. */
   image?: string
   /** Attribution for the photo, e.g. "Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons" */
@@ -163,3 +166,48 @@ export const ORDER_STATUSES: OrderStatus[] = [
   'delivered',
   'cancelled',
 ]
+
+export type QuotationStatus = 'new' | 'contacted' | 'accepted' | 'closed'
+
+export const QUOTATION_STATUSES: QuotationStatus[] = ['new', 'contacted', 'accepted', 'closed']
+
+export const CUSTOMER_TYPES = ['Individual', 'Clinic / Hospital', 'Pharmacy / Retailer', 'Company / Institution'] as const
+export type CustomerType = (typeof CUSTOMER_TYPES)[number]
+
+export interface QuotationItem extends OrderItem {
+  /** Unit price the customer asked for (optional) */
+  requestedPrice?: number
+  mrp?: number
+  packSize?: string
+  brand?: string
+}
+
+/** A price quotation requested from the cart. */
+export interface Quotation {
+  id: string
+  /** Human-friendly reference, e.g. QT-261113-4821 */
+  number: string
+  userId: string | null
+  customer: {
+    name: string
+    email: string
+    phone: string
+    customerType: CustomerType
+    organisation?: string
+    gstin?: string
+    address: string
+    city: string
+    pincode: string
+  }
+  items: QuotationItem[]
+  subtotal: number
+  deliveryFee: number
+  total: number
+  /** Item total at the customer's requested prices (items without a request use our price) */
+  requestedSubtotal?: number
+  requiredBy?: string
+  notes?: string
+  status: QuotationStatus
+  createdAt: string
+  validUntil: string
+}

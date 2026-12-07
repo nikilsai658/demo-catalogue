@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, type ProductQuery } from '../api'
+import { api } from '../api'
 import { Icon } from '../components/Icon'
 import { ProductCard } from '../components/ProductCard'
 import { EmptyState, ErrorState, Pagination, Spinner } from '../components/ui'
@@ -8,10 +8,18 @@ import { useAsync, useDebounced } from '../hooks'
 
 const PER_PAGE = 15
 
-const TYPES: { value: string; label: string }[] = [
-  { value: '', label: 'All products' },
-  { value: 'otc', label: 'Without prescription' },
-  { value: 'rx', label: 'Prescription (Rx)' },
+const DOSE_FORMS: { value: string; label: string }[] = [
+  { value: '', label: 'All doses' },
+  { value: 'tablet', label: 'Tablets' },
+  { value: 'capsule', label: 'Capsules' },
+  { value: 'syrup', label: 'Syrups' },
+  { value: 'liquid', label: 'Liquids' },
+  { value: 'drops', label: 'Drops' },
+  { value: 'cream', label: 'Creams & ointments' },
+  { value: 'spray', label: 'Sprays' },
+  { value: 'lozenge', label: 'Lozenges' },
+  { value: 'powder', label: 'Powders' },
+  { value: 'device', label: 'Medical equipment' },
 ]
 
 const STOCK_OPTIONS: { value: string; label: string }[] = [
@@ -26,7 +34,7 @@ export default function Catalogue() {
   const stock = params.get('stock') ?? ''
   const inStock = stock === '1'
   const outOfStock = stock === '0'
-  const type = params.get('type') ?? ''
+  const form = params.get('form') ?? ''
   const page = Number(params.get('page') ?? 1)
   const minRaw = params.get('min') ?? ''
   const maxRaw = params.get('max') ?? ''
@@ -60,6 +68,11 @@ export default function Catalogue() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced])
 
+  // Jump to the top of the page whenever a category is selected
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [category])
+
   // Lock page scroll while the mobile filter drawer is open
   useEffect(() => {
     if (!filtersOpen) return
@@ -76,7 +89,7 @@ export default function Catalogue() {
       api.getProducts({
         search: urlQ,
         categoryId: category || undefined,
-        prescription: (type || undefined) as ProductQuery['prescription'],
+        form: form || undefined,
         inStock,
         outOfStock,
         minPrice,
@@ -97,7 +110,7 @@ export default function Catalogue() {
   const chips: { key: string; label: string; clear: () => void }[] = []
   if (urlQ) chips.push({ key: 'q', label: `“${urlQ}”`, clear: () => (setSearch(''), update({ q: undefined })) })
   if (activeCategory) chips.push({ key: 'c', label: activeCategory.name, clear: () => update({ category: undefined }) })
-  if (type) chips.push({ key: 't', label: TYPES.find((t) => t.value === type)?.label ?? type, clear: () => update({ type: undefined }) })
+  if (form) chips.push({ key: 'f', label: DOSE_FORMS.find((d) => d.value === form)?.label ?? form, clear: () => update({ form: undefined }) })
   if (minRaw || maxRaw)
     chips.push({
       key: 'p',
@@ -142,10 +155,10 @@ export default function Catalogue() {
           </div>
 
           <div className="cat-filter">
-            <span className="cat-filter-title">Category</span>
+            <span className="cat-filter-title">Brand</span>
             <div className="cat-options">
               <button className={!category ? 'active' : ''} onClick={() => update({ category: undefined })}>
-                All categories
+                All brands
               </button>
               {categories.data?.map((c) => (
                 <button
@@ -194,21 +207,14 @@ export default function Catalogue() {
             </div>
             <div className="cat-selects">
               <select
-                aria-label="Category"
+                aria-label="Brand"
                 value={category}
                 onChange={(e) => update({ category: e.target.value || undefined })}
               >
-                <option value="">All categories</option>
+                <option value="">All brands</option>
                 {categories.data?.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Product type" value={type} onChange={(e) => update({ type: e.target.value || undefined })}>
-                {TYPES.map((t) => (
-                  <option key={t.value || 'all'} value={t.value}>
-                    {t.value ? t.label : 'All types'}
                   </option>
                 ))}
               </select>

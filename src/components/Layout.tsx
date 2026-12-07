@@ -5,6 +5,7 @@ import { OpenAuthDialog } from '../pages/Auth'
 import { AccountMenu } from './AccountMenu'
 import { HeaderSearch } from './HeaderSearch'
 import { Icon } from './Icon'
+import { STORE, STORE_ADDRESS } from '../store'
 
 function Brand() {
   return (
@@ -55,7 +56,7 @@ function Header() {
             <Icon name="truck" size={14} /> Free delivery on orders above ₹499
           </span>
           <span className="hide-sm">
-            <Icon name="phone" size={14} /> 1800-123-4567 · 24×7 pharmacist helpline
+            <Icon name="phone" size={14} /> Call us: <a href={STORE.phoneHref}>{STORE.phone}</a>
           </span>
         </div>
       </div>
@@ -74,6 +75,12 @@ function Header() {
               <>
                 <NavLink to="/account" className="nav-mobile-only">
                   <Icon name="user" size={16} /> My account
+                </NavLink>
+                <NavLink to="/account/quotations" className="nav-mobile-only">
+                  <Icon name="rx" size={16} /> My quotations
+                </NavLink>
+                <NavLink to="/account/orders" className="nav-mobile-only">
+                  <Icon name="receipt" size={16} /> My orders
                 </NavLink>
                 <button className="nav-btn nav-mobile-only" onClick={onLogout}>
                   <Icon name="logout" size={16} /> Logout
@@ -135,19 +142,22 @@ function Footer() {
           <h4>Help</h4>
           <Link to="/contact">Contact us</Link>
           <Link to="/account/orders">Track orders</Link>
+          <Link to="/account/quotations">My quotations</Link>
           <Link to="/account">My account</Link>
         </div>
         <div>
           <h4>Contact</h4>
           <span className="muted">
-            <Icon name="pin" size={14} /> 12 MG Road, Hyderabad 500001
+            <Icon name="pin" size={14} /> {STORE_ADDRESS}
           </span>
-          <span className="muted">
-            <Icon name="mail" size={14} /> care@aadityapharmex.com
-          </span>
-          <span className="muted">
-            <Icon name="phone" size={14} /> 1800-123-4567
-          </span>
+          <a className="muted" href={STORE.phoneHref}>
+            <Icon name="phone" size={14} /> Phone: {STORE.phone}
+          </a>
+          {STORE.emails.map((e) => (
+            <a key={e} className="muted" href={`mailto:${e}`}>
+              <Icon name="mail" size={14} /> {e}
+            </a>
+          ))}
         </div>
       </div>
       <div className="container footer-bottom muted small">
