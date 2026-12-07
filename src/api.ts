@@ -1,7 +1,10 @@
 import type { Address, CartDoc, Category, Message, Order, Paginated, Product, Quotation, User } from './types'
 
-// All requests go through Vite's /api proxy to json-server (see vite.config.ts).
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
+// In dev, requests go through Vite's /api proxy to json-server (see vite.config.ts).
+// The production build talks to the json-server deployed on Render, unless
+// VITE_API_URL overrides it at build time.
+const PROD_API = 'https://demo-catalogue.onrender.com'
+const BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? PROD_API : '/api')
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
