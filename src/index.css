@@ -2403,18 +2403,14 @@ label.checkbox {
 }
 
 @media (width<=1024px) {
-  /* Search drops to its own full-width row below the brand / cart bar */
+  /* Search sits between the brand and the cart / menu buttons */
   .header-inner {
-  flex-wrap:wrap;
-  height:auto;
-  min-height:68px;
-  row-gap:10px;
-  padding-block:12px
+  gap:12px
 }
 
 .header-search {
-  order:10;
-  flex:1 1 100%;
+  flex:1 1 auto;
+  min-width:0;
   max-width:none
 }
 
@@ -2561,6 +2557,31 @@ label.checkbox {
 
 .brand-sub {
   display:none
+}
+
+/* Compact brand so the search fits beside it */
+.site-header .header-inner {
+  gap:8px
+}
+
+.site-header .brand {
+  font-size:.85rem;
+  gap:6px
+}
+
+.site-header .brand-mark {
+  width:28px;
+  height:28px;
+  border-radius:8px
+}
+
+.site-header .brand-mark svg {
+  width:16px;
+  height:16px
+}
+
+.header-actions {
+  margin-left:0
 }
 
 }
