@@ -2403,8 +2403,19 @@ label.checkbox {
 }
 
 @media (width<=1024px) {
-  .header-search {
-  display:none
+  /* Search drops to its own full-width row below the brand / cart bar */
+  .header-inner {
+  flex-wrap:wrap;
+  height:auto;
+  min-height:68px;
+  row-gap:10px;
+  padding-block:12px
+}
+
+.header-search {
+  order:10;
+  flex:1 1 100%;
+  max-width:none
 }
 
 .catalogue-layout,.admin {
