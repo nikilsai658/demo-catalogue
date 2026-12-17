@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, displayPrice } from '../api'
+import { useAddToCart, useCart, useToast } from '../context/contexts'
 import { useDebounced } from '../hooks'
 import type { Category, Product } from '../types'
 import { useVoiceSearch } from '../voiceSearch'
@@ -9,6 +10,84 @@ import { ProductImage } from './ProductVisual'
 
 const MAX_PRODUCTS = 6
 const MAX_CATEGORIES = 3
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  dozen: 12,
+  to: 2,
+  too: 2,
+}
+
+function normalizeVoiceText(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')
+}
+
+function containsVoicePhrase(text: string, phrase: string | undefined) {
+  const normalized = phrase ? normalizeVoiceText(phrase) : ''
+  return !!normalized && ` ${text} `.includes(` ${normalized} `)
+}
+
+function getVoiceForm(text: string) {
+  const forms = ['tablet', 'capsule', 'syrup', 'cream', 'drops', 'spray', 'lozenge', 'powder', 'liquid', 'device']
+  return forms.find((form) => new RegExp(`\\b${form}s?\\b`).test(text))
+}
+
+function findVoiceProduct(text: string, products: Product[]) {
+  const form = getVoiceForm(text)
+  const available = products.filter((p) => !form || p.form.toLowerCase().includes(form))
+  const named = available.filter((p) => containsVoicePhrase(text, p.name))
+  if (named.length) {
+    const longest = Math.max(...named.map((p) => normalizeVoiceText(p.name).length))
+    const specific = named.filter((p) => normalizeVoiceText(p.name).length === longest)
+    return { product: specific.length === 1 ? specific[0] : null, ambiguous: specific.length > 1 }
+  }
+
+  const byCategory = available.filter((p) => containsVoicePhrase(text, p.category?.name))
+  if (byCategory.length) return { product: byCategory.length === 1 ? byCategory[0] : null, ambiguous: byCategory.length > 1 }
+
+  const byBrand = available.filter((p) => containsVoicePhrase(text, p.brand))
+  return { product: byBrand.length === 1 ? byBrand[0] : null, ambiguous: byBrand.length > 1 }
+}
+
+function voiceQuantity(text: string, product: Product) {
+  let remainder = normalizeVoiceText(text)
+  for (const phrase of [product.name, product.category?.name, product.brand]) {
+    const normalized = phrase ? normalizeVoiceText(phrase) : ''
+    if (normalized) {
+      const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+      remainder = remainder.replace(new RegExp(`\\b${escaped}\\b`, 'g'), ' ')
+    }
+  }
+  remainder = remainder
+    .replace(/\b(?:tablets?|capsules?|syrups?|creams?|drops?|sprays?|lozenges?|powders?|liquids?|devices?|quantities|please|in my cart|to cart)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const number = '(\\d+|' + Object.keys(NUMBER_WORDS).join('|') + ')'
+  const readNumber = (value: string) => /^\d+$/.test(value) ? Number(value) : NUMBER_WORDS[value]
+  const explicit = remainder.match(new RegExp(`\\b(?:quantity|qty|add|order|buy|need|want|get|remove|decrease|subtract)\\s+(?:me\\s+)?(?:of\\s+)?${number}\\b`))
+  const beforeUnit = remainder.match(new RegExp(`\\b${number}\\s+(?:packs?|units?|boxes?|bottles?|strips?)\\b`))
+  const trailing = remainder.match(new RegExp(`\\b${number}\\s*$`))
+  const spoken = explicit?.[1] ?? beforeUnit?.[1] ?? trailing?.[1]
+  return spoken ? readNumber(spoken) : 1
+}
+
+function voiceSearchTerm(text: string) {
+  return normalizeVoiceText(text)
+    .replace(/\b(?:add|order|buy|need|want|get|please|quantity|qty|of|to|my|cart)\b/g, ' ')
+    .replace(/\b(?:tablets?|capsules?|syrups?|creams?|drops?|sprays?|lozenges?|powders?|liquids?|devices?)\b/g, ' ')
+    .replace(/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 type Suggestion =
   | { kind: 'category'; category: Category; to: string }
@@ -31,6 +110,9 @@ function Highlight({ text, term }: { text: string; term: string }) {
 export function HeaderSearch() {
   const navigate = useNavigate()
   const location = useLocation()
+  const addToCart = useAddToCart()
+  const cart = useCart()
+  const { notify } = useToast()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -52,12 +134,11 @@ export function HeaderSearch() {
   // Fetch matching products as the user types (latest request wins)
   useEffect(() => {
     if (debounced.length < 2) {
-      setProducts([])
-      setTotal(0)
       return
     }
     const id = ++reqId.current
-    setLoading(true)
+    let active = true
+    queueMicrotask(() => active && setLoading(true))
     api
       .getProducts({ search: debounced, perPage: MAX_PRODUCTS })
       .then((res) => {
@@ -67,6 +148,9 @@ export function HeaderSearch() {
       })
       .catch(() => id === reqId.current && (setProducts([]), setTotal(0)))
       .finally(() => id === reqId.current && setLoading(false))
+    return () => {
+      active = false
+    }
   }, [debounced])
 
   // Close the dropdown when clicking outside of it
@@ -132,8 +216,61 @@ export function HeaderSearch() {
       setQ(text)
       setActive(-1)
     },
-    // Strip trailing punctuation some recognizers add ("Paracetamol.")
-    onFinal: (text) => searchFor(text.replace(/[.?!]+$/, '').trim()),
+    // Product + form + quantity commands add directly; other speech remains a search.
+    onFinal: async (text) => {
+      const spoken = normalizeVoiceText(text.replace(/[.?!]+$/, ''))
+      if (!spoken) return
+      try {
+        if (/^(clear|empty)(?: my)? cart$/.test(spoken) || /^clear my cart$/.test(spoken)) {
+          cart.clear()
+          notify('Your cart is now empty.', 'success')
+          return
+        }
+        if (/^(show|open|view) (?:my )?cart$/.test(spoken)) {
+          navigate('/cart')
+          return
+        }
+        if (/^(go to |open )?(checkout|check out)$/.test(spoken)) {
+          navigate('/checkout')
+          return
+        }
+
+        const products = await api.getAllProducts()
+        const match = findVoiceProduct(spoken, products)
+        if (match.ambiguous) {
+          notify('I found more than one match. Please say the full product name.', 'info')
+          searchFor(voiceSearchTerm(spoken))
+          return
+        }
+        if (!match.product) {
+          searchFor(voiceSearchTerm(spoken))
+          return
+        }
+        const qty = voiceQuantity(spoken, match.product)
+        if (!Number.isInteger(qty) || qty < 1) {
+          notify('Please say a valid quantity.', 'error')
+          return
+        }
+        if (/^(remove|decrease|subtract)\b/.test(spoken)) {
+          const line = cart.lines.find((item) => item.product.id === match.product?.id)
+          if (!line) {
+            notify(`${match.product.name} is not in your cart.`, 'info')
+            return
+          }
+          cart.setQty(line.product.id, line.quantity - qty)
+          notify(qty === line.quantity ? `${match.product.name} removed from your cart.` : `Reduced ${match.product.name} by ${qty}.`, 'success')
+          return
+        }
+        if (match.product.stock < qty) {
+          notify(`Only ${match.product.stock} ${match.product.stock === 1 ? 'unit is' : 'units are'} available.`, 'error')
+          return
+        }
+        addToCart(match.product, qty)
+        notify(`Added ${qty} ${match.product.name} to your cart.`, 'success')
+      } catch (e) {
+        notify(e instanceof Error ? e.message : 'Could not search products. Please try again.', 'error')
+      }
+    },
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -189,10 +326,21 @@ export function HeaderSearch() {
         </button>
       )}
 
-      {voice.error && (
-        <div className="hs-voice-error" role="alert">
-          {voice.error}
+      {voice.listening && (
+        <div className="hs-voice-listening" role="status" aria-live="polite">
+          <div className="hs-voice-listening-icon">
+            <Icon name="mic" size={24} />
+          </div>
+          <div className="hs-voice-listening-copy">
+            <strong>{voice.loading ? 'Preparing offline voice...' : 'Listening...'}</strong>
+            <span>{voice.loading ? 'Loading the bundled speech model' : 'Speak product name, brand or category'}</span>
+          </div>
+          <button type="button" onClick={voice.stop}>Cancel</button>
         </div>
+      )}
+
+      {voice.error && (
+        <div className="hs-voice-error" role="alert">{voice.error}</div>
       )}
 
       {showPanel && (

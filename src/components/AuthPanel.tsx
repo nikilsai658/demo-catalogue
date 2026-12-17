@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
+﻿import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { useAuth, useToast } from '../context/contexts'
 import type { SessionUser } from '../types'
 import { Icon, type IconName } from './Icon'
@@ -101,7 +101,7 @@ export function AuthPanel({
     setBusy(true)
     try {
       const u = mode === 'login' ? await login(email, password) : await register(name, email, password)
-      notify(mode === 'login' ? `Welcome back, ${u.name.split(' ')[0]}!` : `Welcome to Aaditya Pharmex, ${u.name.split(' ')[0]}!`)
+      notify(mode === 'login' ? `Welcome back, ${u.name.split(' ')[0]}!` : `Welcome to MAPEX, ${u.name.split(' ')[0]}!`)
       onSuccess(u)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -121,11 +121,11 @@ export function AuthPanel({
             </svg>
           </span>
           <span>
-            AADITYA<span className="auth-aside-sub">PHARMEX</span>
+            MAPEX
           </span>
         </div>
         <div>
-          <h2>{mode === 'login' ? 'Welcome back' : 'Join Aaditya Pharmex'}</h2>
+          <h2>{mode === 'login' ? 'Welcome back' : 'Join MAPEX'}</h2>
           <p>
             {mode === 'login'
               ? 'Sign in to access your cart, saved details and order history.'
@@ -227,14 +227,14 @@ export function AuthPanel({
 
           <button className="btn btn-primary btn-lg full auth-submit" disabled={busy}>
             {busy ? <span className="btn-spinner" aria-hidden="true" /> : null}
-            {busy ? (mode === 'login' ? 'Signing in…' : 'Creating account…') : mode === 'login' ? 'Sign in' : 'Create account'}
+            {busy ? (mode === 'login' ? 'Signing inâ€¦' : 'Creating accountâ€¦') : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
 
         <p className="auth-switch small">
           {mode === 'login' ? (
             <>
-              New to Aaditya Pharmex? <button className="link" onClick={() => switchTo('register')}>Create an account</button>
+              New to MAPEX? <button className="link" onClick={() => switchTo('register')}>Create an account</button>
             </>
           ) : (
             <>

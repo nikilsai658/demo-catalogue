@@ -1,4 +1,4 @@
-# Aaditya Pharmex — Online Catalogue
+# MAPEX — Pharmaceutical Products Catalogue
 
 A pharmacy storefront with a full product catalogue and an admin panel, built with
 **React 19 + TypeScript + Vite** on the front end and **json-server** as a REST

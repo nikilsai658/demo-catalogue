@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { api } from '../../api'
 import { Icon, type IconName } from '../../components/Icon'
@@ -102,7 +102,7 @@ export default function AdminLayout() {
             </svg>
           </span>
           <span className="admin-brand-text">
-            <strong>Aaditya Pharmex</strong>
+            <strong>MAPEX</strong>
             <span>Admin console</span>
           </span>
         </Link>
@@ -118,7 +118,7 @@ export default function AdminLayout() {
                   {l.to === '/admin/expiry' && expiry.total > 0 && (
                     <span
                       className={`admin-menu-badge ${expiry.expired ? 'danger' : 'warn'}`}
-                      title={`${expiry.expired} expired · ${expiry.soon} expiring within ${EXPIRY_WARN_DAYS} days`}
+                      title={`${expiry.expired} expired Â· ${expiry.soon} expiring within ${EXPIRY_WARN_DAYS} days`}
                     >
                       {expiry.total}
                     </span>
@@ -188,7 +188,7 @@ export default function AdminLayout() {
             aria-label={`Expiry alerts: ${expiry.expired} expired, ${expiry.soon} expiring soon`}
             title={
               expiry.total
-                ? `${expiry.expired} expired · ${expiry.soon} expiring within 2 months`
+                ? `${expiry.expired} expired Â· ${expiry.soon} expiring within 2 months`
                 : 'No expiry alerts'
             }
           >

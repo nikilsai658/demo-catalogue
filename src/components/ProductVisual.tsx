@@ -1,9 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
+﻿import { useId, useState, type ReactNode } from 'react'
 import type { Product, ProductForm } from '../types'
 
 /**
  * Product "photography" rendered as SVG pack shots: each product gets packaging
- * that matches its dosage form (carton + blister, bottle, tube, sachet, …),
+ * that matches its dosage form (carton + blister, bottle, tube, sachet, â€¦),
  * printed with its own brand, name and strength in its category colour.
  * If a product has an `image` URL, that photo is shown instead.
  */
@@ -23,7 +23,7 @@ const STRENGTH_RE = /(\d[\d,.]*\s?(?:mg|mcg|g|ml|iu|%)(?:\s?sr)?)/i
 function splitName(name: string) {
   const m = name.match(STRENGTH_RE)
   const strength = m ? m[1].toUpperCase().replace(/\s+/g, ' ') : ''
-  const title = (m ? name.replace(m[1], '') : name).replace(/[–-]\s*$/, '').replace(/\s{2,}/g, ' ').trim()
+  const title = (m ? name.replace(m[1], '') : name).replace(/[â€“-]\s*$/, '').replace(/\s{2,}/g, ' ').trim()
   return { title: title || name, strength }
 }
 
@@ -42,7 +42,7 @@ function wrap(text: string, max: number, lines = 2) {
   if (cur) out.push(cur)
   if (out.length > lines) {
     const kept = out.slice(0, lines)
-    kept[lines - 1] = kept[lines - 1].slice(0, max - 1).trimEnd() + '…'
+    kept[lines - 1] = kept[lines - 1].slice(0, max - 1).trimEnd() + 'â€¦'
     return kept
   }
   return out
@@ -131,7 +131,7 @@ function Carton({ color, label, children, uid }: { color: string; label?: PackLa
       <rect x={x} y={y} width={w} height={22} fill={color} />
       <path d={`M${x} ${y + 22} h${w} v4 q${-w / 2} 8 ${-w} 0 Z`} fill={color} opacity=".25" />
       <text x={x + w / 2} y={y + 15} textAnchor="middle" fontFamily={FONT} fontSize={9} fontWeight={800} fill="#fff" letterSpacing=".6">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 16)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 16)}
       </text>
       <LabelText cx={x + w / 2} y={y + 44} width={w - 12} label={label} color={color} />
       <rect x={x} y={y + h - 12} width={w} height={12} fill={color} opacity=".9" />
@@ -186,7 +186,7 @@ function Bottle({ color, label, uid, amber = true }: { color: string; label?: Pa
       <rect x={64} y={70} width={72} height={64} rx={3} fill="#fff" />
       <rect x={64} y={70} width={72} height={16} fill={color} />
       <text x={100} y={81.5} textAnchor="middle" fontFamily={FONT} fontSize={8} fontWeight={800} fill="#fff" letterSpacing=".5">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 14)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 14)}
       </text>
       <LabelText cx={100} y={97} width={64} label={label} color={color} scale={0.9} />
       {label?.packSize && (
@@ -209,7 +209,7 @@ function Dropper({ color, label, uid }: { color: string; label?: PackLabel; uid:
       <rect x={80} y={70} width={40} height={62} rx={2} fill="#fff" />
       <rect x={80} y={70} width={40} height={12} fill={color} />
       <text x={100} y={78.8} textAnchor="middle" fontFamily={FONT} fontSize={6} fontWeight={800} fill="#fff">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 10)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 10)}
       </text>
       <LabelText cx={100} y={92} width={38} label={label} color={color} scale={0.72} />
       <path d="M84 62 V140" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity=".25" />
@@ -226,7 +226,7 @@ function Spray({ color, label, uid }: { color: string; label?: PackLabel; uid: s
       <rect x={76} y={64} width={48} height={64} fill="#fff" />
       <rect x={76} y={64} width={48} height={14} fill={color} />
       <text x={100} y={74} textAnchor="middle" fontFamily={FONT} fontSize={7} fontWeight={800} fill="#fff">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 12)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 12)}
       </text>
       <LabelText cx={100} y={90} width={44} label={label} color={color} scale={0.78} />
       <path d="M82 50 V140" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity=".7" />
@@ -244,7 +244,7 @@ function Tube({ color, label, uid }: { color: string; label?: PackLabel; uid: st
       <path d="M32 56 H150 C160 64 162 70 162 87 C162 104 160 110 150 118 H32 Z" fill={`url(#${uid}-tube)`} />
       <path d="M32 56 H70 V118 H32 Z" fill={color} />
       <text x={51} y={90} textAnchor="middle" fontFamily={FONT} fontSize={8} fontWeight={800} fill="#fff" transform="rotate(-90 51 87)" letterSpacing=".6">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 12)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 12)}
       </text>
       <LabelText cx={112} y={76} width={78} label={label} color={color} scale={0.95} />
       <rect x={162} y={74} width={18} height={26} rx={3} fill={INK} />
@@ -261,7 +261,7 @@ function Sachet({ color, label }: { color: string; label?: PackLabel }) {
       <path d={`M56 26 ${zig} ${zig.replace(/l4.4/g, 'l4.4')} V144 H56 Z`} fill="#fff" stroke="#dde3e8" />
       <path d={`M56 26 ${zig} ${zig} V74 H56 Z`} fill={color} />
       <text x={100} y={58} textAnchor="middle" fontFamily={FONT} fontSize={11} fontWeight={800} fill="#fff" letterSpacing=".6">
-        {(label?.brand ?? 'AADITYA').toUpperCase().slice(0, 12)}
+        {(label?.brand ?? 'MAPEX').toUpperCase().slice(0, 12)}
       </text>
       <LabelText cx={100} y={92} width={80} label={label} color={color} />
       <circle cx={100} cy={128} r={8} fill={color} opacity=".15" />
@@ -360,9 +360,13 @@ export function ProductVisual({
   const uid = useId().replace(/:/g, '')
   const [broken, setBroken] = useState<string | null>(null)
   const showImage = !!image && broken !== image
+  const isLeaflet = !!image && /leaflet|photos\//i.test(image)
 
   return (
-    <div className={`product-visual pv-${size} ${showImage ? 'pv-photo' : ''}`} style={{ ['--tint' as string]: color }}>
+    <div
+      className={`product-visual pv-${size} ${showImage ? 'pv-photo' : ''} ${showImage && isLeaflet ? 'pv-leaflet' : ''}`}
+      style={{ ['--tint' as string]: color }}
+    >
       {showImage ? (
         <img src={image} alt={label ? `${label.brand} ${label.name}` : ''} loading="lazy" onError={() => setBroken(image)} />
       ) : (

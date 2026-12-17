@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth, useAuthDialog, useCart } from '../context/contexts'
 import { OpenAuthDialog } from '../pages/Auth'
@@ -9,14 +9,14 @@ import { STORE, STORE_ADDRESS } from '../store'
 
 function Brand() {
   return (
-    <Link to="/" className="brand" aria-label="Aaditya Pharmex home">
+    <Link to="/" className="brand" aria-label="MAPEX home">
       <span className="brand-mark">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" fill="currentColor" />
         </svg>
       </span>
       <span>
-        AADITYA<span className="brand-sub">PHARMEX</span>
+        MAPEX
       </span>
     </Link>
   )
@@ -53,7 +53,7 @@ function Header() {
       <div className="topbar">
         <div className="container topbar-inner">
           <span>
-            <Icon name="truck" size={14} /> Free delivery on orders above ₹499
+            <Icon name="truck" size={14} /> Free delivery on orders above â‚¹499
           </span>
           <span className="hide-sm">
             <Icon name="phone" size={14} /> Call us: <a href={STORE.phoneHref}>{STORE.phone}</a>
@@ -161,7 +161,7 @@ function Footer() {
         </div>
       </div>
       <div className="container footer-bottom muted small">
-        © {new Date().getFullYear()} Aaditya Pharmex. Demo store — information shown is for illustration and
+        Â© {new Date().getFullYear()} MAPEX. Demo store â€” information shown is for illustration and
         is not medical advice.
       </div>
     </footer>

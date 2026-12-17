@@ -1,143 +1,144 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Model } from 'vosk-browser'
 
-/* Minimal typings for the Web Speech API (not in TypeScript's DOM lib). */
-interface SpeechRecognitionResultLike {
-  isFinal: boolean
-  0: { transcript: string }
-}
-interface SpeechRecognitionEventLike {
-  resultIndex: number
-  results: ArrayLike<SpeechRecognitionResultLike>
-}
-interface SpeechRecognitionLike {
-  lang: string
-  interimResults: boolean
-  continuous: boolean
-  maxAlternatives: number
-  start(): void
-  stop(): void
-  abort(): void
-  onresult: ((e: SpeechRecognitionEventLike) => void) | null
-  onerror: ((e: { error: string }) => void) | null
-  onend: (() => void) | null
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike
-
-function getRecognitionCtor(): SpeechRecognitionCtor | undefined {
-  if (typeof window === 'undefined') return undefined
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor
-    webkitSpeechRecognition?: SpeechRecognitionCtor
-  }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition
-}
-
-const ERROR_MESSAGES: Record<string, string> = {
-  'not-allowed': 'Microphone access was blocked. Allow it in your browser settings.',
-  'service-not-allowed': 'Microphone access was blocked. Allow it in your browser settings.',
-  'no-speech': "Didn't catch that. Try again.",
-  'audio-capture': 'No microphone was found.',
-  network: 'Voice search needs an internet connection.',
-}
-
-/** How long a pause in speech counts as "finished speaking". */
 const SILENCE_MS = 1200
+const LOCAL_MODEL_URL = '/models/vosk-model-small-en-us-0.15.tar.gz'
+let localModelPromise: Promise<Model> | null = null
 
 interface Options {
-  /** Called with the text heard so far while the user is speaking. */
   onInterim?: (text: string) => void
-  /** Called once with the final transcript when the user stops speaking. */
   onFinal: (text: string) => void
 }
 
-/** Speech-to-text for search boxes, using the browser's built-in recognizer. */
-export function useVoiceSearch({ onInterim, onFinal }: Options) {
-  const supported = !!getRecognitionCtor()
-  const [listening, setListening] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const recRef = useRef<SpeechRecognitionLike | null>(null)
+type VoicePhase = 'idle' | 'loading-model' | 'listening'
 
-  // Keep the latest callbacks without restarting recognition
+export function useVoiceSearch({ onInterim, onFinal }: Options) {
+  const [phase, setPhase] = useState<VoicePhase>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const localStopRef = useRef<(() => void) | null>(null)
   const cb = useRef({ onInterim, onFinal })
+
   useEffect(() => {
     cb.current = { onInterim, onFinal }
   })
 
-  const stop = useCallback(() => recRef.current?.stop(), [])
+  const stop = useCallback(() => {
+    localStopRef.current?.()
+  }, [])
 
-  const start = useCallback(() => {
-    const Ctor = getRecognitionCtor()
-    if (!Ctor || recRef.current) return
-    const rec = new Ctor()
-    rec.lang = document.documentElement.lang || navigator.language || 'en-IN'
-    rec.interimResults = true
-    rec.continuous = false
-    rec.maxAlternatives = 1
-
-    let transcript = ''
-    let delivered = false
-    let silenceTimer: ReturnType<typeof setTimeout> | undefined
-
-    // Run the search exactly once, with whatever was heard
-    const deliver = () => {
-      clearTimeout(silenceTimer)
-      const text = transcript.trim()
-      if (delivered || !text) return
-      delivered = true
-      cb.current.onFinal(text)
-    }
-
-    rec.onresult = (e) => {
-      // Rebuild the whole phrase from every result so nothing is lost
-      let text = ''
-      let isFinal = false
-      for (let i = 0; i < e.results.length; i++) {
-        text += e.results[i][0].transcript
-        if (e.results[i].isFinal) isFinal = true
-      }
-      transcript = text
-      cb.current.onInterim?.(text)
-
-      if (isFinal) {
-        deliver()
-        rec.stop()
-        return
-      }
-      // Some browsers never mark a result final: treat a short pause as "done speaking"
-      clearTimeout(silenceTimer)
-      silenceTimer = setTimeout(() => rec.stop(), SILENCE_MS)
-    }
-    rec.onerror = (e) => {
-      if (e.error === 'aborted') delivered = true // cancelled: don't search
-      else if (!transcript.trim()) setError(ERROR_MESSAGES[e.error] ?? 'Voice search failed. Try again.')
-    }
-    rec.onend = () => {
-      // Listening ended (pause, stop button, or browser timeout): search with what we heard
-      deliver()
-      recRef.current = null
-      setListening(false)
-    }
-
+  const startLocal = useCallback(async () => {
+    setPhase('loading-model')
     setError(null)
-    recRef.current = rec
     try {
-      rec.start()
-      setListening(true)
-    } catch {
-      recRef.current = null
-      setError('Voice search could not start. Try again.')
+      const { createModel } = await import('vosk-browser')
+      localModelPromise ??= createModel(LOCAL_MODEL_URL).catch((loadError) => {
+        localModelPromise = null
+        throw loadError
+      })
+      const model = await localModelPromise
+      const recognizer = new model.KaldiRecognizer(16000)
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+        video: false,
+      })
+      const context = new AudioContext({ sampleRate: 16000 })
+      const source = context.createMediaStreamSource(stream)
+      const processor = context.createScriptProcessor(4096, 1, 1)
+      let transcript = ''
+      let delivered = false
+      let silenceTimer: ReturnType<typeof setTimeout> | undefined
+
+      const deliver = (text: string) => {
+        clearTimeout(silenceTimer)
+        const finalText = text.trim()
+        if (delivered || !finalText) return
+        delivered = true
+        cb.current.onFinal(finalText)
+      }
+
+      recognizer.on('partialresult', (message) => {
+        if (message.event !== 'partialresult') return
+        const partial = message.result.partial?.trim() ?? ''
+        if (!partial) return
+        transcript = partial
+        cb.current.onInterim?.(partial)
+        clearTimeout(silenceTimer)
+        silenceTimer = setTimeout(() => localStopRef.current?.(), SILENCE_MS)
+      })
+      recognizer.on('result', (message) => {
+        if (message.event !== 'result') return
+        const text = message.result.text?.trim() ?? ''
+        if (text) {
+          transcript = text
+          cb.current.onInterim?.(text)
+          deliver(text)
+        }
+      })
+
+      processor.onaudioprocess = (event) => {
+        recognizer.acceptWaveformFloat(event.inputBuffer.getChannelData(0), 16000)
+      }
+      source.connect(processor)
+      processor.connect(context.destination)
+
+      const teardown = () => {
+        clearTimeout(silenceTimer)
+        processor.onaudioprocess = null
+        processor.disconnect()
+        source.disconnect()
+        void context.close()
+        stream.getTracks().forEach((track) => track.stop())
+        recognizer.remove()
+        localStopRef.current = null
+        setPhase('idle')
+      }
+      localStopRef.current = () => {
+        clearTimeout(silenceTimer)
+        recognizer.retrieveFinalResult()
+        silenceTimer = setTimeout(() => {
+          deliver(transcript)
+          teardown()
+        }, 500)
+      }
+      setPhase('listening')
+    } catch (loadError) {
+      setPhase('idle')
+      setError(loadError instanceof Error
+        ? `Offline voice search could not start: ${loadError.message}`
+        : 'Offline voice search could not start.')
     }
   }, [])
 
-  // Stop listening if the component unmounts mid-recording
-  useEffect(() => () => recRef.current?.abort(), [])
+  const start = useCallback(async () => {
+    setError(null)
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+      setError('Microphone voice search requires HTTPS or localhost.')
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Microphone access is not supported by this browser.')
+      return
+    }
+    await startLocal()
+  }, [startLocal])
 
-  // Auto-hide error messages after a few seconds
+  useEffect(() => () => {
+    localStopRef.current?.()
+  }, [])
+
   useEffect(() => {
     if (!error) return
-    const t = setTimeout(() => setError(null), 4000)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setError(null), 8000)
+    return () => clearTimeout(timer)
   }, [error])
 
-  return { supported, listening, error, start, stop }
+  return {
+    supported: true,
+    listening: phase !== 'idle',
+    loading: phase === 'loading-model',
+    phase,
+    error,
+    start,
+    stop,
+  }
 }

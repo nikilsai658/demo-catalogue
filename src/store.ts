@@ -1,19 +1,19 @@
 /** Store contact details — single source of truth used across the site and on printed invoices. */
 export const STORE = {
-  name: 'Aaditya Pharmex',
-  tagline: 'Online Medicine Catalogue',
-  location: 'Chennai, Tamil Nadu',
+  name: 'MAPEX',
+  tagline: 'Pharmaceutical Products Catalogue',
+  location: 'Bikaner, Rajasthan',
   addressLines: [
-    '1/2, Gnanambal Garden 2nd St, Vasantha Nagar,',
-    'Nagammiyar Nagar, Ayanavaram, Chennai, Tamil Nadu 600023',
+    'Near Geeta Ramayan Pathshala, Inside Dharm Nagar Dwar,',
+    'Shahar, Bikaner (RJ), India – 334 001',
   ],
-  area: 'Ayanavaram',
-  city: 'Chennai',
-  state: 'Tamil Nadu',
-  pincode: '600023',
-  phone: '098841 40333',
-  phoneHref: 'tel:+919884140333',
-  emails: ['haditya@gmail.com', 'apxaditya@hotmail.com'],
+  area: 'Shahar',
+  city: 'Bikaner',
+  state: 'Rajasthan',
+  pincode: '334001',
+  phone: 'Not provided',
+  phoneHref: '',
+  emails: ['Not provided', 'Not provided'],
 } as const
 
 /** Full address on a single line. */

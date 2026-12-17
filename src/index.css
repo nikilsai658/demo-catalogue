@@ -724,6 +724,64 @@ label.checkbox {
   animation:hs-voice-pulse 1.2s ease-out infinite
 }
 
+.hs-voice-listening {
+  position:absolute;
+  top:calc(100% + 10px);
+  left:0;
+  right:0;
+  z-index:122;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:72px;
+  padding:12px 14px;
+  border:1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  border-radius:12px;
+  background:var(--surface);
+  box-shadow:0 12px 32px #00000026
+}
+
+.hs-voice-listening-icon {
+  display:grid;
+  flex:0 0 48px;
+  width:48px;
+  height:48px;
+  place-items:center;
+  border-radius:50%;
+  background:var(--danger);
+  color:#fff;
+  animation:hs-voice-pulse 1.2s ease-out infinite
+}
+
+.hs-voice-listening-icon svg {
+  position:static
+}
+
+.hs-voice-listening-copy {
+  display:flex;
+  min-width:0;
+  flex:1;
+  flex-direction:column;
+  gap:3px
+}
+
+.hs-voice-listening-copy strong {
+  font-size:15px
+}
+
+.hs-voice-listening-copy span {
+  color:var(--muted);
+  font-size:12px
+}
+
+.hs-voice-listening button {
+  border:0;
+  background:transparent;
+  color:var(--primary);
+  font-weight:700;
+  cursor:pointer
+}
+
 @keyframes hs-voice-pulse {
   0%   { box-shadow:0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent) }
   100% { box-shadow:0 0 0 10px transparent }
@@ -735,15 +793,18 @@ label.checkbox {
 
 .hs-voice-error {
   position:absolute;
-  top:calc(100% + 6px);
+  top:calc(100% + 10px);
   right:0;
   z-index:121;
-  padding:8px 12px;
-  border-radius:8px;
-  background:var(--danger-50);
-  color:var(--danger);
+  max-width:min(420px, calc(100vw - 32px));
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--text);
   font-size:13px;
-  box-shadow:0 4px 12px #0000001f
+  line-height:1.4;
+  box-shadow:0 12px 32px #00000026
 }
 
 /* ---------- Header search suggestions ---------- */
@@ -1357,15 +1418,22 @@ label.checkbox {
 
 .product-visual.pv-photo {
   border:1px solid var(--border);
-  background:#fff
+  background:
+    radial-gradient(circle at 50% 35%, #fff 0, #fff 54%, #f4f7fa 100%)
 }
 
 .product-visual img {
   object-fit:contain;
   width:100%;
   height:100%;
-  padding:6%;
-  transition:transform .35s
+  padding:5%;
+  filter:saturate(.96) contrast(1.03);
+  transition:transform .35s, filter .35s
+}
+
+.product-visual.pv-leaflet img {
+  padding:8%;
+  object-fit:contain
 }
 
 .pv-sm.pv-photo img {
@@ -1373,7 +1441,8 @@ label.checkbox {
 }
 
 .product-card:hover .product-visual img {
-  transform:scale(1.05)
+  filter:saturate(1.04) contrast(1.03);
+  transform:scale(1.035)
 }
 
 .pv-sm {
