@@ -4,12 +4,14 @@ import { Icon } from '../components/Icon'
 import { ProductImage } from '../components/ProductVisual'
 import { RequestQuotation } from '../components/Quotation'
 import { EmptyState, Spinner } from '../components/ui'
+import { useAuthDialog } from '../context/contexts'
 import { useAuth, useCart } from '../context/contexts'
 
 
 export default function Cart() {
   const { ready, lines, subtotal, setQty, remove, clear } = useCart()
   const { user } = useAuth()
+  const { openAuth } = useAuthDialog()
   const delivery = deliveryFor(subtotal)
 
   if (!ready) return <Spinner label="Loading your cart…" />
@@ -18,10 +20,15 @@ export default function Cart() {
     return (
       <div className="container">
         <EmptyState title="Your cart is empty">
-          <p className="muted">Browse the catalogue to find what you need.</p>
-          <Link to="/catalogue" className="btn btn-primary">
-            Start shopping
-          </Link>
+          <p className="muted">Browse the catalogue, or add products with your voice.</p>
+          <div className="row-gap">
+            <Link to="/catalogue" className="btn btn-primary">
+              Start shopping
+            </Link>
+            <button className="btn btn-outline" onClick={() => (user ? window.dispatchEvent(new Event('open-voice-assistant')) : openAuth('login'))}>
+              <Icon name="mic" size={16} /> Use voice assistant
+            </button>
+          </div>
         </EmptyState>
       </div>
     )

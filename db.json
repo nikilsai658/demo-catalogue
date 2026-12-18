@@ -612,7 +612,15 @@
     }
   ],
   "messages": [],
-  "carts": [],
+  "carts": [
+    {
+      "userId": "2",
+      "items": [],
+      "updatedAt": "2026-12-18T07:29:10.088Z",
+      "id": "JXhA8sAR2QU"
+    }
+  ],
   "addresses": [],
-  "quotations": []
+  "quotations": [],
+  "$schema": "./node_modules/json-server/schema.json"
 }

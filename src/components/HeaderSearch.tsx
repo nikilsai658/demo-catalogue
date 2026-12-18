@@ -317,10 +317,9 @@ export function HeaderSearch() {
         <button
           type="button"
           className={`hs-voice ${voice.listening ? 'listening' : ''}`}
-          onClick={voice.listening ? voice.stop : voice.start}
-          aria-label={voice.listening ? 'Stop voice search' : 'Search by voice'}
-          aria-pressed={voice.listening}
-          title={voice.listening ? 'Stop listening' : 'Search by voice'}
+          onClick={() => window.dispatchEvent(new Event('open-voice-assistant'))}
+          aria-label="Open voice shopping assistant"
+          title="Voice shopping assistant"
         >
           <Icon name="mic" size={18} />
         </button>

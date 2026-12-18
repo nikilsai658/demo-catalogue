@@ -8,7 +8,7 @@ backend backed by `db.json`.
 
 ```bash
 npm install
-npm run dev        # starts json-server (port 3000) + Vite (port 5173) together
+npm run dev        # starts json-server (port 3500) + Vite (port 5173) together
 ```
 
 Open http://localhost:5173.
@@ -16,7 +16,7 @@ Open http://localhost:5173.
 | Script            | What it does                                              |
 | ----------------- | --------------------------------------------------------- |
 | `npm run dev`     | API + web app together (via `concurrently`)               |
-| `npm run server`  | json-server only → http://localhost:3000                  |
+| `npm run server`  | json-server only → http://localhost:3500                  |
 | `npm run client`  | Vite only (needs the server running)                      |
 | `npm run reset-db`| Restores `db.json` from `db.seed.json` (original data)    |
 | `npm run build`   | Type-check and build for production into `dist/`          |
@@ -61,7 +61,7 @@ Signing in as admin takes you straight to the **Admin panel** (`/admin`).
 ```
 db.json               json-server database (users, categories, products, orders, messages, carts)
 db.seed.json          pristine copy used by `npm run reset-db`
-vite.config.ts        proxies /api/* → http://localhost:3000
+vite.config.ts        proxies /api/* → http://localhost:3500
 src/
   api.ts              typed REST client for json-server + formatting helpers
   types.ts            domain types

@@ -5,6 +5,7 @@ import { OpenAuthDialog } from '../pages/Auth'
 import { AccountMenu } from './AccountMenu'
 import { HeaderSearch } from './HeaderSearch'
 import { Icon } from './Icon'
+import { VoiceCartAssistant } from './VoiceCartAssistant'
 import { STORE, STORE_ADDRESS } from '../store'
 
 function Brand() {
@@ -180,6 +181,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <VoiceCartAssistant />
     </div>
   )
 }
